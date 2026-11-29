@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">NumberMerge</string>
+    <string name="cd_board">Game board. Swipe to move the tiles.</string>
+    <string name="cd_gems">Gems</string>
+    <string name="cd_level">Level</string>
+    <string name="cd_hint">Hint</string>
+    <string name="cd_undo">Undo</string>
+    <string name="cd_gift">Daily gift</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_bomb">Bomb tile</string>
+</resources>
