@@ -292,4 +292,64 @@ object GameIcons {
             }
         }.build()
     }
+
+    /** A music note, used for the background music toggle. */
+    val MusicNote: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "MusicNote",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.White)) {
+                moveTo(19f, 3f)
+                lineTo(19f, 14.2f)
+                curveTo(18.2f, 13.4f, 17f, 13f, 15.8f, 13f)
+                curveTo(14.3f, 13f, 13f, 13.6f, 12f, 14.6f)
+                lineTo(12f, 18.4f)
+                curveTo(12.8f, 17.6f, 14f, 17f, 15.2f, 17f)
+                curveTo(16.7f, 17f, 17.9f, 17.7f, 18.9f, 18.8f)
+                lineTo(18.9f, 3f)
+                close()
+            }
+        }.build()
+    }
+
+    /** A speaker, used for the sound effects toggle. */
+    val Speaker: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Speaker",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.White)) {
+                moveTo(3f, 9f)
+                lineTo(7f, 9f)
+                lineTo(12f, 4f)
+                lineTo(12f, 20f)
+                lineTo(7f, 15f)
+                lineTo(3f, 15f)
+                close()
+            }
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(15.5f, 9f)
+                curveTo(17f, 10.5f, 17.8f, 12.4f, 17.8f, 14.6f)
+            }
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(15.5f, 6.2f)
+                curveTo(18.4f, 8.7f, 20f, 12f, 20f, 15.4f)
+            }
+        }.build()
+    }
 }

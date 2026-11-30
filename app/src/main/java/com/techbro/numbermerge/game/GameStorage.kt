@@ -27,9 +27,27 @@ class GameStorage(context: Context) {
         prefs.edit().remove(KEY_STATE).apply()
     }
 
+    // ------------------------------------------------------------------ audio settings
+
+    /** True when background music should play. */
+    var musicEnabled: Boolean
+        get() = prefs.getBoolean(KEY_MUSIC, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_MUSIC, value).apply()
+        }
+
+    /** True when sound effects should play. */
+    var soundEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SOUND, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SOUND, value).apply()
+        }
+
     companion object {
         const val PREFS_NAME = "number_merge_prefs"
         const val KEY_STATE = "game_state"
+        const val KEY_MUSIC = "music_enabled"
+        const val KEY_SOUND = "sound_enabled"
 
         /** Today's date key (yyyy-MM-dd) used to gate the daily gift. */
         fun todayKey(now: Date = Date()): String =

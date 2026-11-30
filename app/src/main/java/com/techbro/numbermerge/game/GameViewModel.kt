@@ -57,7 +57,11 @@ data class GameUiState(
     val toast: String? = null,
     val dialog: GameDialog = GameDialog.NONE,
     /** The overlay the rules sheet was opened from, so it can be restored on close. */
-    val previousDialog: GameDialog = GameDialog.NONE
+    val previousDialog: GameDialog = GameDialog.NONE,
+    /** Whether background music is currently enabled by the player. */
+    val musicEnabled: Boolean = true,
+    /** Whether sound effects are currently enabled by the player. */
+    val soundEnabled: Boolean = true
 )
 
 enum class GameDialog {
@@ -79,13 +83,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val storage = GameStorage(app)
     private val random = Random.Default
 
+    /** Owns every audio resource: background music and the one-shot effects. */
+    private val audio = AudioManager(app)
+
     private val _state = MutableStateFlow(loadInitialState())
     val state: StateFlow<GameState> = _state.asStateFlow()
 
     private val _tiles = MutableStateFlow(buildTiles(_state.value.grid))
     val tiles: StateFlow<List<RenderedTile>> = _tiles.asStateFlow()
 
-    private val _ui = MutableStateFlow(GameUiState())
+    private val _ui = MutableStateFlow(
+        GameUiState(
+            musicEnabled = storage.musicEnabled,
+            soundEnabled = storage.soundEnabled
+        )
+    )
     val ui: StateFlow<GameUiState> = _ui.asStateFlow()
 
     private var tileIdCounter = 1L
@@ -93,6 +105,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var animationJob: Job? = null
     private var toastJob: Job? = null
     private var persistJob: Job? = null
+
+    init {
+        // Apply the persisted toggles to the audio manager so the mute state is honoured
+        // from the very first play attempt.
+        audio.musicEnabled = storage.musicEnabled
+        audio.soundEnabled = storage.soundEnabled
+    }
 
     private fun loadInitialState(): GameState {
         val restored = storage.load() ?: return GameLogic.newBoard(1, random)
@@ -116,6 +135,74 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ------------------------------------------------------------------ public API
+
+    // ------------------------------------------------------------------ audio
+
+    /**
+     * Starts the background music if the player has it enabled.
+     *
+     * Safe to call any number of times: the [AudioManager] keeps a single player alive, so
+     * the music never duplicates.
+     */
+    fun startBackgroundMusic() {
+        audio.startMusic()
+    }
+
+    /** Pauses the background music, keeping the player ready for a resume. */
+    fun pauseBackgroundMusic() {
+        audio.pauseMusic()
+    }
+
+    /** Resumes the background music after a pause. */
+    fun resumeBackgroundMusic() {
+        audio.resumeMusic()
+    }
+
+    /** Stops and releases the background music entirely. */
+    fun stopBackgroundMusic() {
+        audio.stopMusic()
+    }
+
+    /** Plays the combo sting. Repeated combos never stack — the manager enforces that. */
+    fun playComboSound() {
+        audio.play(AudioManager.Sfx.COMBO)
+    }
+
+    /** Plays the hint sound. */
+    fun playHintSound() {
+        audio.play(AudioManager.Sfx.HINT)
+    }
+
+    /** Plays the level-complete fanfare. */
+    fun playWinSound() {
+        audio.play(AudioManager.Sfx.WIN)
+    }
+
+    /** Turns background music on or off and persists the choice. */
+    fun setMusicEnabled(enabled: Boolean) {
+        storage.musicEnabled = enabled
+        audio.musicEnabled = enabled
+        audio.applyMusicEnabled()
+        _ui.update { it.copy(musicEnabled = enabled) }
+    }
+
+    /** Turns sound effects on or off and persists the choice. */
+    fun setSoundEnabled(enabled: Boolean) {
+        storage.soundEnabled = enabled
+        audio.soundEnabled = enabled
+        audio.applySoundEnabled()
+        _ui.update { it.copy(soundEnabled = enabled) }
+    }
+
+    /** Flips the background music toggle. */
+    fun toggleMusic() {
+        setMusicEnabled(!_ui.value.musicEnabled)
+    }
+
+    /** Flips the sound effects toggle. */
+    fun toggleSound() {
+        setSoundEnabled(!_ui.value.soundEnabled)
+    }
 
     fun swipe(direction: Direction) {
         val current = _state.value
@@ -193,6 +280,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 val finalState = _state.value.copy(gems = cascadeGems)
                 _state.value = finalState
                 if (comboCount >= 2) {
+                    playComboSound()
                     _state.update {
                         it.copy(
                             comboEvent = ComboEvent(
@@ -207,6 +295,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } else if (mergeCount >= 2) {
                 // A single swipe with several merges is already a combo, even without cascades.
+                playComboSound()
                 _state.update {
                     it.copy(
                         comboEvent = ComboEvent(
@@ -249,6 +338,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             val outcome = GameLogic.evaluateOutcome(finalState.grid, finalState.target())
             val settled = finalState.copy(phase = outcome)
             _state.value = settled
+            if (outcome == GamePhase.WON) {
+                playWinSound()
+            }
             _ui.update {
                 it.copy(
                     busy = false,
@@ -294,6 +386,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.phase != GamePhase.PLAYING) return
         _state.update { it.copy(phase = GamePhase.PAUSED) }
         _ui.update { it.copy(dialog = GameDialog.PAUSE) }
+        // Duck the audio while the game is paused so nothing keeps playing behind the overlay.
+        audio.pauseAll()
         persist()
     }
 
@@ -301,6 +395,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.phase != GamePhase.PAUSED) return
         _state.update { it.copy(phase = GamePhase.PLAYING) }
         _ui.update { it.copy(dialog = GameDialog.NONE) }
+        // Bring the background music back — it was paused, not destroyed, so this resumes
+        // the existing player instead of creating a second one.
+        audio.resumeAll()
         persist()
     }
 
@@ -311,7 +408,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun restart() {
         val current = _state.value
         animationJob?.cancel()
+        // Cut any lingering effect so a restart never overlaps the previous run's audio.
+        audio.stopEffects()
         animationJob = viewModelScope.launch {
+
             _ui.update { it.copy(busy = true, dialog = GameDialog.NONE, hint = null, bombArmed = false) }
             val fresh = GameLogic.newBoard(current.level, random)
             _state.value = fresh.copy(
@@ -361,6 +461,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(dialog = GameDialog.NONE) }
         if (_state.value.phase == GamePhase.PAUSED) {
             _state.update { it.copy(phase = GamePhase.PLAYING) }
+            // The pause stopped the music, so restore it now that play continues.
+            audio.resumeAll()
             persist()
         }
     }
@@ -390,6 +492,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             showToast("No merges available")
             return
         }
+        playHintSound()
         _ui.update { it.copy(hint = hint, hintExpiresAt = Long.MAX_VALUE) }
         viewModelScope.launch {
             delay(2500)
@@ -667,6 +770,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         super.onCleared()
         storage.save(_state.value)
+        // Release the media resources so nothing keeps playing once the game is gone.
+        audio.release()
     }
 
     companion object {

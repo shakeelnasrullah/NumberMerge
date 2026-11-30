@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -36,6 +37,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.techbro.numbermerge.game.GameDialog
@@ -61,6 +65,24 @@ fun GameScreen(
     val tiles by viewModel.tiles.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Background music follows the app lifecycle: it starts when the screen appears and is
+    // paused whenever the app goes to the background, so nothing plays behind other apps.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.startBackgroundMusic()
+                Lifecycle.Event.ON_STOP -> viewModel.pauseBackgroundMusic()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.stopBackgroundMusic()
+        }
+    }
 
     // Clear the combo event once it has been shown.
     LaunchedEffect(state.comboEvent) {
@@ -203,10 +225,13 @@ fun GameScreen(
             )
 
             GameDialog.PAUSE -> PauseOverlay(
-                state = state,
+                musicEnabled = ui.musicEnabled,
+                soundEnabled = ui.soundEnabled,
                 onResume = { viewModel.resume() },
                 onRestart = { viewModel.restart() },
-                onHowToPlay = { viewModel.showHowToPlay() }
+                onHowToPlay = { viewModel.showHowToPlay() },
+                onToggleMusic = { viewModel.toggleMusic() },
+                onToggleSound = { viewModel.toggleSound() }
             )
 
             GameDialog.GIFT -> GiftDialog(

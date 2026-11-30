@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">NumberMerge</string>
+    <string name="app_name">Number Blocks</string>
     <string name="cd_board">Game board. Swipe to move the tiles.</string>
     <string name="cd_gems">Gems</string>
     <string name="cd_level">Level</string>

@@ -19,16 +19,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.techbro.numbermerge.game.GameState
@@ -45,10 +51,16 @@ import com.techbro.numbermerge.ui.theme.Scrim
 import com.techbro.numbermerge.ui.theme.SurfaceDarkBorder
 import com.techbro.numbermerge.ui.theme.TileText
 
-/** Full-screen scrim with a centred card. */
+/**
+ * Full-screen scrim with a centred card.
+ *
+ * [minWidth] gives a card a floor on its width so a dialog whose content is mostly short
+ * text still has room to breathe; the card wraps its content when it is narrower.
+ */
 @Composable
 private fun DialogCard(
     borderColor: Color,
+    minWidth: Dp = 0.dp,
     content: @Composable () -> Unit
 ) {
     Box(
@@ -61,6 +73,7 @@ private fun DialogCard(
         Column(
             modifier = Modifier
                 .padding(28.dp)
+                .widthIn(min = minWidth)
                 .clip(RoundedCornerShape(22.dp))
                 .background(CardDark)
                 .border(2.dp, borderColor, RoundedCornerShape(22.dp))
@@ -179,13 +192,21 @@ fun LoseOverlay(
     }
 }
 
-/** The pause sheet with the run stats. */
+/**
+ * The pause sheet.
+ *
+ * Deliberately free of any stats or numbers: it holds only the controls the player needs
+ * while the game is stopped — Resume, Restart, How to Play and the two audio toggles.
+ */
 @Composable
 fun PauseOverlay(
-    state: GameState,
+    musicEnabled: Boolean,
+    soundEnabled: Boolean,
     onResume: () -> Unit,
     onRestart: () -> Unit,
-    onHowToPlay: () -> Unit
+    onHowToPlay: () -> Unit,
+    onToggleMusic: () -> Unit,
+    onToggleSound: () -> Unit
 ) {
     DialogCard(borderColor = SurfaceDarkBorder) {
         Text(
@@ -194,20 +215,74 @@ fun PauseOverlay(
             fontSize = 24.sp,
             style = com.techbro.numbermerge.ui.theme.ComboStyle
         )
-        Spacer(Modifier.height(16.dp))
-        StatRow("Level", state.level.toString())
-        StatRow("Target", state.target().toString())
-        StatRow("Score", formatNumber(state.score))
-        StatRow("Best score", formatNumber(state.bestScore))
-        StatRow("Total merges", state.totalMerges.toString())
-        StatRow("Gems", state.gems.toString())
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PrimaryButton("Resume", AccentGreen, onResume)
             SecondaryButton("Restart", onRestart)
         }
         Spacer(Modifier.height(10.dp))
         SecondaryButton("How to play", onHowToPlay)
+        Spacer(Modifier.height(22.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ToggleButton(
+                icon = GameIcons.MusicNote,
+                label = "Music",
+                enabled = musicEnabled,
+                onClick = onToggleMusic
+            )
+            ToggleButton(
+                icon = GameIcons.Speaker,
+                label = "Sound",
+                enabled = soundEnabled,
+                onClick = onToggleSound
+            )
+        }
+    }
+}
+
+/**
+ * A toggle button that shows a label and an icon. The active state is signalled by the icon
+ * colour and the suffix on the label, so the state is readable without relying on colour alone.
+ */
+@Composable
+fun ToggleButton(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val stateText = if (enabled) "on" else "off"
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(SurfaceDarkBorder.copy(alpha = 0.4f))
+            .border(1.dp, SurfaceDarkBorder, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "$label $stateText" }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (enabled) AccentGreen else MutedText,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = "$label ${if (enabled) "On" else "Off"}",
+                color = if (enabled) TileText else MutedText,
+                style = LabelStyle,
+                fontSize = 13.sp
+            )
+        }
     }
 }
 
@@ -219,7 +294,7 @@ fun GiftDialog(
     onAdReward: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    DialogCard(borderColor = GemCyan) {
+    DialogCard(borderColor = GemCyan, minWidth = 320.dp) {
         Text(
             text = "Daily Gift",
             color = GemCyan,
