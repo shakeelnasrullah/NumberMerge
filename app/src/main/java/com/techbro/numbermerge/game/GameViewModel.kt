@@ -58,10 +58,8 @@ data class GameUiState(
     val dialog: GameDialog = GameDialog.NONE,
     /** The overlay the rules sheet was opened from, so it can be restored on close. */
     val previousDialog: GameDialog = GameDialog.NONE,
-    /** Whether background music is currently enabled by the player. */
-    val musicEnabled: Boolean = true,
-    /** Whether sound effects are currently enabled by the player. */
-    val soundEnabled: Boolean = true
+    /** The player's audio and haptic preferences. */
+    val settings: Settings = Settings.Default
 )
 
 enum class GameDialog {
@@ -86,18 +84,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** Owns every audio resource: background music and the one-shot effects. */
     private val audio = AudioManager(app)
 
+    /** Owns the device vibrator and applies the player's haptic preference. */
+    private val vibration = VibrationManager(app)
+
     private val _state = MutableStateFlow(loadInitialState())
     val state: StateFlow<GameState> = _state.asStateFlow()
 
     private val _tiles = MutableStateFlow(buildTiles(_state.value.grid))
     val tiles: StateFlow<List<RenderedTile>> = _tiles.asStateFlow()
 
-    private val _ui = MutableStateFlow(
-        GameUiState(
-            musicEnabled = storage.musicEnabled,
-            soundEnabled = storage.soundEnabled
-        )
-    )
+    private val _ui = MutableStateFlow(GameUiState(settings = storage.loadSettings()))
     val ui: StateFlow<GameUiState> = _ui.asStateFlow()
 
     private var tileIdCounter = 1L
@@ -107,10 +103,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var persistJob: Job? = null
 
     init {
-        // Apply the persisted toggles to the audio manager so the mute state is honoured
-        // from the very first play attempt.
-        audio.musicEnabled = storage.musicEnabled
-        audio.soundEnabled = storage.soundEnabled
+        // Apply the persisted preferences to the audio and vibration managers so the mute
+        // state is honoured from the very first play attempt.
+        applySettingsToManagers(_ui.value.settings)
+    }
+
+    /** Pushes the player's preferences into the audio and vibration managers. */
+    private fun applySettingsToManagers(settings: Settings) {
+        audio.musicEnabled = settings.musicEnabled
+        audio.soundEnabled = settings.soundEnabled
+        vibration.enabled = settings.vibrationEnabled
     }
 
     private fun loadInitialState(): GameState {
@@ -178,30 +180,46 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         audio.play(AudioManager.Sfx.WIN)
     }
 
-    /** Turns background music on or off and persists the choice. */
+    // ------------------------------------------------------------------ haptics
+
+    /** Emits a haptic, honouring the player's vibration preference. */
+    fun performHaptic(haptic: Haptic) {
+        vibration.perform(haptic)
+    }
+
+    // ------------------------------------------------------------------ settings
+
+    /**
+     * Replaces the player's preferences, persists them and applies them to the audio and
+     * vibration managers.
+     *
+     * The whole [Settings] value is written at once so the persisted state can never end up
+     * half-updated.
+     */
+    fun updateSettings(settings: Settings) {
+        storage.saveSettings(settings)
+        applySettingsToManagers(settings)
+        _ui.update { it.copy(settings = settings) }
+    }
+
+    /** Turns background music on or off. */
     fun setMusicEnabled(enabled: Boolean) {
-        storage.musicEnabled = enabled
-        audio.musicEnabled = enabled
+        val updated = _ui.value.settings.copy(musicEnabled = enabled)
+        updateSettings(updated)
+        // The managers need to act on the change, not just remember it.
         audio.applyMusicEnabled()
-        _ui.update { it.copy(musicEnabled = enabled) }
     }
 
-    /** Turns sound effects on or off and persists the choice. */
+    /** Turns sound effects on or off. */
     fun setSoundEnabled(enabled: Boolean) {
-        storage.soundEnabled = enabled
-        audio.soundEnabled = enabled
+        val updated = _ui.value.settings.copy(soundEnabled = enabled)
+        updateSettings(updated)
         audio.applySoundEnabled()
-        _ui.update { it.copy(soundEnabled = enabled) }
     }
 
-    /** Flips the background music toggle. */
-    fun toggleMusic() {
-        setMusicEnabled(!_ui.value.musicEnabled)
-    }
-
-    /** Flips the sound effects toggle. */
-    fun toggleSound() {
-        setSoundEnabled(!_ui.value.soundEnabled)
+    /** Turns haptic feedback on or off. */
+    fun setVibrationEnabled(enabled: Boolean) {
+        updateSettings(_ui.value.settings.copy(vibrationEnabled = enabled))
     }
 
     fun swipe(direction: Direction) {
@@ -214,6 +232,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             triggerInvalidMove()
             return
         }
+
+        // A tile sliding is a light tick.
+        performHaptic(Haptic.LIGHT)
 
         // Each merge in the swipe is scored with the chain multiplier: the Nth merge of a
         // swipe is worth base * (N + 1).
@@ -244,6 +265,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = mergedState
             _tiles.value = buildMergeProjection(mergedState, result)
             if (result.mergedCells.isNotEmpty()) {
+                // A merge gets a firmer pulse than the slide that led to it.
+                performHaptic(Haptic.MEDIUM)
                 emitSparks(result.mergedCells.first(), result.grid[result.mergedCells.first().row][result.mergedCells.first().col])
                 delay(Anim.Merge)
             }
@@ -340,6 +363,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = settled
             if (outcome == GamePhase.WON) {
                 playWinSound()
+                performHaptic(Haptic.HEAVY)
             }
             _ui.update {
                 it.copy(
@@ -737,6 +761,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun triggerInvalidMove() {
+        // A rejected move gets its own buzz so it feels different from a valid one.
+        performHaptic(Haptic.REJECT)
         _ui.update { it.copy(shake = true, toast = "No moves!") }
         viewModelScope.launch {
             delay(Anim.Shake)

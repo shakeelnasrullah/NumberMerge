@@ -23,22 +23,19 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.techbro.numbermerge.game.GameState
 import com.techbro.numbermerge.game.GameViewModel
+import com.techbro.numbermerge.game.Settings
 import com.techbro.numbermerge.ui.theme.AccentGreen
 import com.techbro.numbermerge.ui.theme.CardDark
 import com.techbro.numbermerge.ui.theme.ComboGold
@@ -56,11 +53,15 @@ import com.techbro.numbermerge.ui.theme.TileText
  *
  * [minWidth] gives a card a floor on its width so a dialog whose content is mostly short
  * text still has room to breathe; the card wraps its content when it is narrower.
+ *
+ * [background] is drawn behind the card but in front of the scrim, which lets a dialog
+ * host a decorative layer such as the win-screen fireworks.
  */
 @Composable
 private fun DialogCard(
     borderColor: Color,
     minWidth: Dp = 0.dp,
+    background: @Composable (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     Box(
@@ -70,6 +71,8 @@ private fun DialogCard(
             .clickable(enabled = false) {},
         contentAlignment = Alignment.Center
     ) {
+        background?.invoke()
+
         Column(
             modifier = Modifier
                 .padding(28.dp)
@@ -135,14 +138,21 @@ fun SecondaryButton(
     }
 }
 
-/** Shown when the level target has been reached. */
+/**
+ * Shown when the level target has been reached.
+ *
+ * Fireworks keep bursting behind the card for as long as this overlay is on screen.
+ */
 @Composable
 fun WinOverlay(
     state: GameState,
     onNextLevel: () -> Unit,
     onMenu: () -> Unit
 ) {
-    DialogCard(borderColor = CrownGold) {
+    DialogCard(
+        borderColor = CrownGold,
+        background = { FireworksLayer() }
+    ) {
         Text(
             text = "Level Complete!",
             color = CrownGold,
@@ -161,7 +171,7 @@ fun WinOverlay(
         Spacer(Modifier.height(22.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PrimaryButton("Next Level", AccentGreen, onNextLevel)
-            SecondaryButton("Menu", onMenu)
+            //SecondaryButton("Menu", onMenu)
         }
     }
 }
@@ -196,19 +206,20 @@ fun LoseOverlay(
  * The pause sheet.
  *
  * Deliberately free of any stats or numbers: it holds only the controls the player needs
- * while the game is stopped — Resume, Restart, How to Play and the two audio toggles.
+ * while the game is stopped. The preferences sit at the top as switches — Music, Vibration
+ * and Sound — and the game actions sit at the bottom: Resume, Restart and How to play.
  */
 @Composable
 fun PauseOverlay(
-    musicEnabled: Boolean,
-    soundEnabled: Boolean,
+    settings: Settings,
     onResume: () -> Unit,
     onRestart: () -> Unit,
     onHowToPlay: () -> Unit,
-    onToggleMusic: () -> Unit,
-    onToggleSound: () -> Unit
+    onToggleMusic: (Boolean) -> Unit,
+    onToggleVibration: (Boolean) -> Unit,
+    onToggleSound: (Boolean) -> Unit
 ) {
-    DialogCard(borderColor = SurfaceDarkBorder) {
+    DialogCard(borderColor = SurfaceDarkBorder, minWidth = 320.dp) {
         Text(
             text = "Paused",
             color = TileText,
@@ -216,73 +227,57 @@ fun PauseOverlay(
             style = com.techbro.numbermerge.ui.theme.ComboStyle
         )
         Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton("Resume", AccentGreen, onResume)
-            SecondaryButton("Restart", onRestart)
-        }
-        Spacer(Modifier.height(10.dp))
-        SecondaryButton("How to play", onHowToPlay)
-        Spacer(Modifier.height(22.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+
+        // Preferences.
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            ToggleButton(
+            SwitchRow(
                 icon = GameIcons.MusicNote,
                 label = "Music",
-                enabled = musicEnabled,
-                onClick = onToggleMusic
+                checked = settings.musicEnabled,
+                onCheckedChange = onToggleMusic
             )
-            ToggleButton(
+            SwitchRow(
+                icon = GameIcons.Vibration,
+                label = "Vibration",
+                checked = settings.vibrationEnabled,
+                onCheckedChange = onToggleVibration
+            )
+            SwitchRow(
                 icon = GameIcons.Speaker,
                 label = "Sound",
-                enabled = soundEnabled,
-                onClick = onToggleSound
+                checked = settings.soundEnabled,
+                onCheckedChange = onToggleSound
             )
         }
-    }
-}
 
-/**
- * A toggle button that shows a label and an icon. The active state is signalled by the icon
- * colour and the suffix on the label, so the state is readable without relying on colour alone.
- */
-@Composable
-fun ToggleButton(
-    icon: ImageVector,
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val stateText = if (enabled) "on" else "off"
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(SurfaceDarkBorder.copy(alpha = 0.4f))
-            .border(1.dp, SurfaceDarkBorder, RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = "$label $stateText" }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
+        Spacer(Modifier.height(22.dp))
+
+        // Actions.
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (enabled) AccentGreen else MutedText,
-                modifier = Modifier.size(18.dp)
+            PrimaryButton(
+                text = "Resume",
+                color = AccentGreen,
+                onClick = onResume,
+                modifier = Modifier.weight(1f)
             )
-            Text(
-                text = "$label ${if (enabled) "On" else "Off"}",
-                color = if (enabled) TileText else MutedText,
-                style = LabelStyle,
-                fontSize = 13.sp
+            SecondaryButton(
+                text = "Restart",
+                onClick = onRestart,
+                modifier = Modifier.weight(1f)
             )
         }
+        Spacer(Modifier.height(10.dp))
+        SecondaryButton(
+            text = "How to play",
+            onClick = onHowToPlay,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

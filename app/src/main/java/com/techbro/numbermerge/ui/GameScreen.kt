@@ -32,8 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,7 +62,6 @@ fun GameScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val tiles by viewModel.tiles.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    val haptics = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Background music follows the app lifecycle: it starts when the screen appears and is
@@ -129,10 +126,7 @@ fun GameScreen(
                     hint = ui.hint,
                     bombArmed = ui.bombArmed,
                     shake = ui.shake,
-                    onSwipe = { direction ->
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        viewModel.swipe(direction)
-                    },
+                    onSwipe = { direction -> viewModel.swipe(direction) },
                     onCellClick = { row, col -> viewModel.selectBombTarget(row, col) },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -225,13 +219,13 @@ fun GameScreen(
             )
 
             GameDialog.PAUSE -> PauseOverlay(
-                musicEnabled = ui.musicEnabled,
-                soundEnabled = ui.soundEnabled,
+                settings = ui.settings,
                 onResume = { viewModel.resume() },
                 onRestart = { viewModel.restart() },
                 onHowToPlay = { viewModel.showHowToPlay() },
-                onToggleMusic = { viewModel.toggleMusic() },
-                onToggleSound = { viewModel.toggleSound() }
+                onToggleMusic = { viewModel.setMusicEnabled(it) },
+                onToggleVibration = { viewModel.setVibrationEnabled(it) },
+                onToggleSound = { viewModel.setSoundEnabled(it) }
             )
 
             GameDialog.GIFT -> GiftDialog(

@@ -27,27 +27,32 @@ class GameStorage(context: Context) {
         prefs.edit().remove(KEY_STATE).apply()
     }
 
-    // ------------------------------------------------------------------ audio settings
+    // ------------------------------------------------------------------ settings
 
-    /** True when background music should play. */
-    var musicEnabled: Boolean
-        get() = prefs.getBoolean(KEY_MUSIC, true)
-        set(value) {
-            prefs.edit().putBoolean(KEY_MUSIC, value).apply()
-        }
+    /** Loads the player's preferences, falling back to the defaults when unset. */
+    fun loadSettings(): Settings = Settings(
+        musicEnabled = prefs.getBoolean(KEY_MUSIC, true),
+        soundEnabled = prefs.getBoolean(KEY_SOUND, true),
+        vibrationEnabled = prefs.getBoolean(KEY_VIBRATION, true)
+    )
 
-    /** True when sound effects should play. */
-    var soundEnabled: Boolean
-        get() = prefs.getBoolean(KEY_SOUND, true)
-        set(value) {
-            prefs.edit().putBoolean(KEY_SOUND, value).apply()
+    /** Persists the player's preferences. */
+    fun saveSettings(settings: Settings) {
+        runCatching {
+            prefs.edit()
+                .putBoolean(KEY_MUSIC, settings.musicEnabled)
+                .putBoolean(KEY_SOUND, settings.soundEnabled)
+                .putBoolean(KEY_VIBRATION, settings.vibrationEnabled)
+                .apply()
         }
+    }
 
     companion object {
         const val PREFS_NAME = "number_merge_prefs"
         const val KEY_STATE = "game_state"
         const val KEY_MUSIC = "music_enabled"
         const val KEY_SOUND = "sound_enabled"
+        const val KEY_VIBRATION = "vibration_enabled"
 
         /** Today's date key (yyyy-MM-dd) used to gate the daily gift. */
         fun todayKey(now: Date = Date()): String =

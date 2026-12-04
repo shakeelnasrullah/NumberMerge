@@ -352,4 +352,84 @@ object GameIcons {
             }
         }.build()
     }
+
+    /** A phone with vibration waves, used for the haptics toggle. */
+    val Vibration: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Vibration",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // The phone body.
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(9f, 3.5f)
+                lineTo(15f, 3.5f)
+                curveTo(16.1f, 3.5f, 17f, 4.4f, 17f, 5.5f)
+                lineTo(17f, 18.5f)
+                curveTo(17f, 19.6f, 16.1f, 20.5f, 15f, 20.5f)
+                lineTo(9f, 20.5f)
+                curveTo(7.9f, 20.5f, 7f, 19.6f, 7f, 18.5f)
+                lineTo(7f, 5.5f)
+                curveTo(7f, 4.4f, 7.9f, 3.5f, 9f, 3.5f)
+                close()
+            }
+            // Vibration waves on the right.
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(19.8f, 9f)
+                lineTo(21.4f, 9f)
+            }
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(19.8f, 12f)
+                lineTo(21.4f, 12f)
+            }
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(19.8f, 15f)
+                lineTo(21.4f, 15f)
+            }
+            // Vibration waves on the left.
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(4.2f, 9f)
+                lineTo(2.6f, 9f)
+            }
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(4.2f, 12f)
+                lineTo(2.6f, 12f)
+            }
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(4.2f, 15f)
+                lineTo(2.6f, 15f)
+            }
+        }.build()
+    }
 }

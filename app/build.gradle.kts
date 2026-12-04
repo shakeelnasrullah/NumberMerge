@@ -11,8 +11,8 @@ android {
 
     defaultConfig {
         applicationId = "com.techbro.numbermerge"
-        minSdk = 37
-        targetSdk = 37
+        minSdk = 31
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0"
 
